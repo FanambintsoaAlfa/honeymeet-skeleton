@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { getProfilePhoto } from "@/lib/avatar"
+import DownloadProfileButton from "@/components/profile/DownloadProfileButton"
 
 export default async function MatchesPage() {
   const session = await auth()
@@ -17,10 +18,16 @@ export default async function MatchesPage() {
     },
     include: {
       user1: {
-        include: { profile: true },
+        include: {
+          profile: true,
+          privacy: { select: { showPhotos: true, showLocation: true } },
+        },
       },
       user2: {
-        include: { profile: true },
+        include: {
+          profile: true,
+          privacy: { select: { showPhotos: true, showLocation: true } },
+        },
       },
     },
     orderBy: { createdAt: "desc" },
@@ -41,33 +48,43 @@ export default async function MatchesPage() {
             const otherUser =
               match.user1Id === session.user.id ? match.user2 : match.user1
             const profile = otherUser.profile
+            const showPhotos = otherUser.privacy?.showPhotos !== false
+            const showLocation = otherUser.privacy?.showLocation !== false
 
             return (
-              <Link
-                key={match.id}
-                href={`/messages/${match.id}`}
-                className="flex items-center gap-4 p-4 bg-white/95 border rounded-xl hover:bg-gray-50 transition"
-              >
-                <div className="w-14 h-14 rounded-full bg-rose-100 flex items-center justify-center overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={getProfilePhoto(profile)}
-                    alt={profile?.firstName || ""}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+              <article key={match.id} className="overflow-hidden rounded-xl border bg-white/95">
+                <Link
+                  href={`/messages/${match.id}`}
+                  className="flex items-center gap-4 p-4 transition hover:bg-gray-50"
+                >
+                  <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-rose-100">
+                    {showPhotos ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={getProfilePhoto(profile)}
+                        alt={profile?.firstName || "Photo de profil"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span role="img" aria-label="Photo masquée">👤</span>
+                    )}
+                  </div>
 
-                <div className="flex-1">
-                  <p className="font-medium">
-                    {profile?.firstName || "Utilisateur"}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {profile?.city || "Madagascar"}
-                  </p>
-                </div>
+                  <div className="flex-1">
+                    <p className="font-medium">
+                      {profile?.firstName || "Utilisateur"}
+                    </p>
+                    {showLocation && (
+                      <p className="text-sm text-gray-500">
+                        {profile?.city || "Madagascar"}
+                      </p>
+                    )}
+                  </div>
 
-                <span className="text-rose-500 text-sm">Message →</span>
-              </Link>
+                  <span className="text-rose-500 text-sm">Messages →</span>
+                </Link>
+                {profile && <DownloadProfileButton profileId={profile.id} />}
+              </article>
             )
           })}
         </div>

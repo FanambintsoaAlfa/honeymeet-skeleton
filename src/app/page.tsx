@@ -1,11 +1,19 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 
 export default function HomePage() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[80vh] px-4 text-center">
       <div className="mb-6">
-        <span className="text-5xl">🍯</span>
+      <Image
+        src="/images/honeygroup-logo.jpg"
+        alt="Logo Honey Group"
+        width={128}
+        height={128}
+        className="h-28 w-28 rounded-full object-contain sm:h-32 sm:w-32"
+        priority
+      />
       </div>
       <div className="mb-8 rounded-2xl bg-white/85 px-6 py-5 backdrop-blur-sm">
         <h1 className="mb-3 text-4xl font-bold tracking-tight text-rose-600 md:text-5xl">

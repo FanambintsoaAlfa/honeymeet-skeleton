@@ -49,6 +49,15 @@ export default async function DashboardPage() {
           <h2 className="font-semibold">Mon Profil</h2>
           <p className="text-sm text-gray-500">Gérer mon profil</p>
         </Link>
+
+        <Link
+          href="/groups"
+          className="p-6 bg-white/90 border rounded-2xl hover:shadow-md transition"
+        >
+          <div className="text-3xl mb-2">👥</div>
+          <h2 className="font-semibold">Groupes d’intérêt</h2>
+          <p className="text-sm text-gray-500">Rencontrez des personnes qui partagent vos centres d’intérêt</p>
+        </Link>
       </div>
     </div>
   )

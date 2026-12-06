@@ -1,86 +1,116 @@
 import { prisma } from "@/lib/prisma"
+import { normalizePhoneNumber } from "@/lib/phone"
+import { getUniqueContactField } from "@/lib/prisma-errors"
+import { isPhoneOtpEnabled, sendContactVerificationCode } from "@/lib/verification"
 import bcrypt from "bcryptjs"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
 const registerSchema = z.object({
-  emailOrPhone: z.string().trim().min(3, "Email ou téléphone requis").max(120),
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").max(100),
+  email: z.string().trim().email("Adresse e-mail invalide").max(120).transform((value) => value.toLowerCase()),
+  phone: z.string().trim().min(7).max(25),
+  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères").max(100),
   userType: z.enum(["LOCAL", "INTERNATIONAL"]).default("LOCAL"),
-  firstName: z.string().trim().max(50).optional(),
-  gender: z.enum(["Homme", "Femme", "Autre"]).optional(),
+  firstName: z.string().trim().min(1, "Le prénom est requis").max(50),
+  gender: z.enum(["Homme", "Femme", "Autre"]),
 })
 
 export async function POST(req: Request) {
   try {
-    const json = await req.json().catch(() => null)
-    const parsed = registerSchema.safeParse(json)
+    let payload: unknown
+    try {
+      payload = await req.json()
+    } catch {
+      return NextResponse.json({ error: "Requête invalide." }, { status: 400 })
+    }
 
+    const parsed = registerSchema.safeParse(payload)
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Données invalides" },
-        { status: 400 }
-      )
+      const field = parsed.error.issues[0]?.path[0]
+      return NextResponse.json({
+        error: parsed.error.issues[0]?.message || "Données invalides.",
+        field: field === "email" || field === "phone" ? field : undefined,
+      }, { status: 400 })
     }
 
-    const { password, userType, firstName, gender } = parsed.data
-    const identifier = parsed.data.emailOrPhone
-    const isEmail = identifier.includes("@")
-    // Les emails sont stockés en minuscules pour éviter les doublons "A@x.com" / "a@x.com"
-    const normalized = isEmail ? identifier.toLowerCase() : identifier
-
-    if (!isEmail && !/^(\+?[0-9][0-9 .-]{5,19})$/.test(normalized)) {
-      return NextResponse.json(
-        { error: "Numéro de téléphone invalide" },
-        { status: 400 }
-      )
+    const phone = normalizePhoneNumber(parsed.data.phone)
+    if (!phone) {
+      return NextResponse.json({ error: "Numéro de téléphone invalide.", field: "phone" }, { status: 400 })
     }
 
-    const existingUser = await prisma.user.findFirst({
-      where: isEmail ? { email: normalized } : { phone: normalized },
+    const { email, password, userType, firstName, gender } = parsed.data
+    const existing = await prisma.user.findFirst({
+      where: { OR: [{ email }, { phone }] },
+      select: { email: true, phone: true },
     })
-
-    if (existingUser) {
-      return NextResponse.json({ error: "Cet utilisateur existe déjà" }, { status: 400 })
+    if (existing) {
+      const field = existing.email === email ? "email" : "phone"
+      return NextResponse.json({
+        error: field === "email"
+          ? "Cette adresse e-mail est déjà utilisée."
+          : "Ce numéro de téléphone est déjà utilisé.",
+        field,
+      }, { status: 409 })
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10)
-
+    const hashedPassword = await bcrypt.hash(password, 12)
     const user = await prisma.user.create({
       data: {
-        email: isEmail ? normalized : null,
-        phone: !isEmail ? normalized : null,
+        email,
+        phone,
         password: hashedPassword,
         userType,
         profile: {
           create: {
-            firstName: firstName || null,
-            gender: gender ?? null,
+            firstName,
+            gender,
             country: userType === "LOCAL" ? "Madagascar" : null,
           },
         },
       },
     })
 
-    return NextResponse.json({ success: true, userId: user.id })
+    const phoneOtpEnabled = isPhoneOtpEnabled()
+    const [emailSent, phoneSent] = await Promise.all([
+      sendContactVerificationCode(user.id, "EMAIL", email)
+        .then(() => true)
+        .catch((error: unknown) => {
+          console.error("Échec d’envoi du code e-mail :", error instanceof Error ? error.message : "inconnue")
+          return false
+        }),
+      phoneOtpEnabled
+        ? sendContactVerificationCode(user.id, "PHONE", phone)
+            .then(() => true)
+            .catch((error: unknown) => {
+              console.error("Échec d’envoi du code SMS :", error instanceof Error ? error.message : "inconnue")
+              return false
+            })
+        : Promise.resolve(false),
+    ])
+
+    return NextResponse.json({
+      success: true,
+      userId: user.id,
+      email: user.email,
+      identifier: user.email,
+      username: firstName,
+      verification: { emailSent, phoneSent },
+    }, { status: 201 })
   } catch (error) {
+    const field = getUniqueContactField(error)
+    if (field) {
+      return NextResponse.json({
+        error: field === "email"
+          ? "Cette adresse e-mail est déjà utilisée."
+          : "Ce numéro de téléphone est déjà utilisé.",
+        field,
+      }, { status: 409 })
+    }
+
     console.error(
       "Erreur inscription :",
       error instanceof Error ? error.message : "Erreur inconnue"
     )
-
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "P2002"
-    ) {
-      return NextResponse.json(
-        { error: "Cet utilisateur existe déjà" },
-        { status: 409 }
-      )
-    }
-
     if (
       typeof error === "object" &&
       error !== null &&
@@ -93,6 +123,6 @@ export async function POST(req: Request) {
       )
     }
 
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 })
+    return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })
   }
 }

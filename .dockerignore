@@ -1,6 +1,12 @@
 node_modules
 .next
 .git
+.github
+.vscode
+.env
+.env.*
+*.log
+*.tsbuildinfo
 .env
 .env.*
 *.md

@@ -11,6 +11,8 @@ model User {
   id            String    @id @default(cuid())
   email         String?   @unique
   phone         String?   @unique
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
   password      String
   userType      String    @default("LOCAL") // LOCAL ou INTERNATIONAL
   isPremium     Boolean   @default(false)
@@ -34,6 +36,62 @@ model User {
   profileViews   ProfileView[]
   privacy        ProfilePrivacySettings?
   subscriptions  PremiumSubscription[]
+  verificationCodes ContactVerificationCode[]
+  interestGroupMemberships InterestGroupMember[]
+  interestGroupsCreated InterestGroup[] @relation("InterestGroupCreator")
+}
+
+model InterestGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  interest    String
+  creatorId   String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creator User @relation("InterestGroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  members InterestGroupMember[]
+
+  @@unique([name, interest])
+  @@index([interest, isActive])
+}
+
+model InterestGroupMember {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  role      String   @default("MEMBER")
+  createdAt DateTime @default(now())
+
+  group InterestGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+enum VerificationChannel {
+  EMAIL
+  PHONE
+}
+
+model ContactVerificationCode {
+  id          String              @id @default(cuid())
+  userId      String
+  channel     VerificationChannel
+  destination String
+  codeHash    String
+  attempts    Int                 @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channel, createdAt])
+  @@index([destination, channel, createdAt])
 }
 
 model Profile {
@@ -84,10 +142,12 @@ model Like {
 }
 
 model Match {
-  id        String   @id @default(cuid())
-  user1Id   String
-  user2Id   String
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  user1Id     String
+  user2Id     String
+  createdAt   DateTime  @default(now())
+  user1SeenAt DateTime?
+  user2SeenAt DateTime?
 
   user1     User     @relation("matches1", fields: [user1Id], references: [id], onDelete: Cascade)
   user2     User     @relation("matches2", fields: [user2Id], references: [id], onDelete: Cascade)
@@ -209,6 +269,9 @@ model Transaction {
   paymentMethod   String   // STRIPE, MVOLA, ORANGE_MONEY, AIRTEL_MONEY
   status          String   @default("PENDING") // PENDING, SUCCESS, FAILED
   stripeSessionId String?
+  papiReference   String?  @unique
+  papiPaymentId   String?  @unique
+  papiNotificationToken String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

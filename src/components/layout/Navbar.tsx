@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { auth } from "@/lib/auth"
 import { logout } from "@/app/actions/auth"
@@ -11,7 +12,14 @@ export async function Navbar() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
 
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-2xl">🍯</span>
+          <Image
+            src="/images/honeygroup-logo.jpg"
+            alt="Logo Honey Group"
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-full object-contain"
+            priority
+          />
           <span className="text-xl font-bold text-rose-600">
             HoneyMeet
           </span>
@@ -28,6 +36,9 @@ export async function Navbar() {
 
           <Link href="/messages" className="hover:text-rose-600">
             Messages
+          </Link>
+          <Link href="/groups" className="hover:text-rose-600">
+            Groupes
           </Link>
 
           <Link href="/subscription" className="hover:text-rose-600">
@@ -81,6 +92,7 @@ export async function Navbar() {
           <Link href="/matches" className="px-2 py-1 hover:text-rose-600">Matchs</Link>
           <Link href="/messages" className="px-2 py-1 hover:text-rose-600">Messages</Link>
           <Link href="/subscription" className="px-2 py-1 hover:text-rose-600">Premium</Link>
+          <Link href="/groups" className="px-2 py-1 hover:text-rose-600">Groupes</Link>
         </nav>
       )}
     </header>

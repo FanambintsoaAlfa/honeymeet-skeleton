@@ -9,7 +9,10 @@ const { auth } = NextAuth(authConfig)
 export default auth((req) => {
   const { pathname } = req.nextUrl
   const isLoggedIn = !!req.auth
-  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register")
+  const isAuthPage =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/connexion") ||
+    pathname.startsWith("/register")
 
   if (!isLoggedIn && !isAuthPage) {
     return NextResponse.redirect(new URL("/login", req.nextUrl))
@@ -27,8 +30,10 @@ export const config = {
     "/search/:path*",
     "/matches/:path*",
     "/messages/:path*",
+    "/groups/:path*",
     "/subscription/:path*",
     "/login",
+    "/connexion",
     "/register",
   ],
 }

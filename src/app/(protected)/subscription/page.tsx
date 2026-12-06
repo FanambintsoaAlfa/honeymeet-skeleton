@@ -1,123 +1,163 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { z } from "zod"
+
+const paymentStatusSchema = z.object({
+  paymentStatus: z.enum(["SUCCESS", "PENDING", "FAILED"]),
+})
+const errorSchema = z.object({ error: z.string().optional() })
 
 export default function SubscriptionPage() {
   const [loading, setLoading] = useState(false)
+  const [checkingPapiStatus, setCheckingPapiStatus] = useState(false)
+  const [showPapiStatus, setShowPapiStatus] = useState(false)
   const [message, setMessage] = useState("")
 
-  async function handleStripe(plan: string) {
+  const checkPapiStatus = useCallback(async () => {
+    setCheckingPapiStatus(true)
+    setMessage("")
+    try {
+      const response = await fetch("/api/payments/papi/status", { cache: "no-store" })
+      const payload: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        const parsedError = errorSchema.safeParse(payload)
+        throw new Error(parsedError.success
+          ? parsedError.data.error || "Impossible de vérifier le paiement."
+          : "Impossible de vérifier le paiement.")
+      }
+
+      const parsed = paymentStatusSchema.safeParse(payload)
+      if (!parsed.success) throw new Error("La réponse de statut du paiement est invalide.")
+      if (parsed.data.paymentStatus === "SUCCESS") {
+        setMessage("Paiement confirmé par PAPI. Votre abonnement Premium est activé pour 30 jours.")
+      } else if (parsed.data.paymentStatus === "FAILED") {
+        setMessage("Le paiement a échoué ou a été annulé. Vous pouvez réessayer.")
+      } else {
+        setMessage("Le paiement est en attente de confirmation par PAPI. Vérifiez à nouveau dans quelques instants.")
+      }
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : "Impossible de vérifier le paiement.")
+    } finally {
+      setCheckingPapiStatus(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const paymentResult = new URLSearchParams(window.location.search).get("paiement")
+    if (paymentResult === "retour") {
+      setShowPapiStatus(true)
+      void checkPapiStatus()
+    } else if (paymentResult === "echec" || paymentResult === "annule") {
+      setShowPapiStatus(true)
+      setMessage("Le paiement n’a pas été confirmé. Vous pouvez réessayer.")
+    }
+  }, [checkPapiStatus])
+
+  async function handlePapi() {
     setLoading(true)
     setMessage("")
-
     try {
-      const res = await fetch("/api/payments/stripe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
-      })
-
-      const data = await res.json().catch(() => ({}))
-
-      if (data.url) {
-        window.location.href = data.url
+      const response = await fetch("/api/payments/papi", { method: "POST" })
+      const payload: unknown = await response.json().catch(() => null)
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "url" in payload &&
+        typeof payload.url === "string"
+      ) {
+        window.location.assign(payload.url)
         return
       }
-      setMessage(data.error || "Erreur lors de la création du paiement Stripe")
+      const parsedError = errorSchema.safeParse(payload)
+      setMessage(parsedError.success
+        ? parsedError.data.error || "Impossible de créer le paiement PAPI."
+        : "Impossible de créer le paiement PAPI.")
     } catch {
       setMessage("Erreur de connexion. Réessayez.")
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
-  async function handleMobileMoney(method: string) {
+  async function handleStripe() {
     setLoading(true)
     setMessage("")
-
     try {
-      // Le montant est fixé côté serveur : on n'envoie que le moyen de paiement
-      const res = await fetch("/api/payments/mobile-money", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentMethod: method }),
-      })
-
-      const data = await res.json().catch(() => ({}))
-
-      if (data.success) {
-        setMessage("Paiement Mobile Money enregistré. En attente de validation.")
-      } else {
-        setMessage(data.error || "Erreur")
+      const response = await fetch("/api/payments/stripe", { method: "POST" })
+      const payload: unknown = await response.json().catch(() => null)
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "url" in payload &&
+        typeof payload.url === "string"
+      ) {
+        window.location.assign(payload.url)
+        return
       }
+      const parsedError = errorSchema.safeParse(payload)
+      setMessage(parsedError.success
+        ? parsedError.data.error || "Impossible de créer le paiement Stripe."
+        : "Impossible de créer le paiement Stripe.")
     } catch {
       setMessage("Erreur de connexion. Réessayez.")
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-2xl">
+    <div className="container mx-auto max-w-2xl px-4 py-8">
       <div className="mb-8 inline-block rounded-xl bg-white/85 px-4 py-3 backdrop-blur-sm">
         <h1 className="mb-1 text-2xl font-bold">Passer en Premium</h1>
-        <p className="text-gray-600">Débloquez toutes les fonctionnalités de HoneyMeet</p>
+        <p className="text-gray-600">Débloquez les fonctionnalités Premium de HoneyMeet</p>
       </div>
 
       {message && (
-        <div className="mb-6 p-4 bg-rose-50 text-rose-700 rounded-lg">
+        <p role="status" aria-live="polite" className="mb-6 rounded-lg bg-rose-50 p-4 text-rose-800">
           {message}
-        </div>
+        </p>
       )}
 
-      <div className="grid gap-6">
-        {/* Plan */}
-        <div className="border rounded-2xl p-6 bg-white/95">
-          <h2 className="text-xl font-semibold mb-2">Premium Mensuel</h2>
-          <p className="text-3xl font-bold text-rose-600 mb-4">
-            15 000 Ar <span className="text-sm font-normal text-gray-500">/ mois</span>
-          </p>
-          <ul className="text-sm text-gray-600 space-y-2 mb-6">
-            <li>✓ Likes illimités</li>
-            <li>✓ Voir qui vous a liké</li>
-            <li>✓ Messagerie prioritaire</li>
-            <li>✓ Badge Premium</li>
-          </ul>
+      <div className="rounded-2xl border bg-white/95 p-6">
+        <h2 className="mb-2 text-xl font-semibold">Premium — 30 jours</h2>
+        <p className="mb-4 text-3xl font-bold text-rose-600">
+          15 000 Ar <span className="text-sm font-normal text-gray-500">/ 30 jours</span>
+        </p>
+        <p className="mb-4 text-sm text-gray-600">
+          L’abonnement est activé uniquement après confirmation réelle du paiement.
+        </p>
+        <ul className="mb-6 space-y-2 text-sm text-gray-600">
+          <li>✓ Likes illimités</li>
+          <li>✓ Voir qui vous a liké</li>
+          <li>✓ Messagerie prioritaire</li>
+          <li>✓ Badge Premium et réactions exclusives</li>
+          <li>✓ Téléchargement des profils matchés</li>
+        </ul>
 
-          <div className="space-y-3">
-            <Button
-              className="w-full"
-              disabled={loading}
-              onClick={() => handleStripe("monthly")}
-            >
-              Payer par Carte (Stripe)
-            </Button>
-
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                disabled={loading}
-                onClick={() => handleMobileMoney("MVOLA")}
-              >
-                MVola
-              </Button>
-              <Button
-                variant="outline"
-                disabled={loading}
-                onClick={() => handleMobileMoney("ORANGE_MONEY")}
-              >
-                Orange
-              </Button>
-              <Button
-                variant="outline"
-                disabled={loading}
-                onClick={() => handleMobileMoney("AIRTEL_MONEY")}
-              >
-                Airtel
-              </Button>
-            </div>
-          </div>
+        <div className="space-y-3">
+          <Button className="w-full" disabled={loading} onClick={handlePapi}>
+            Payer par Mobile Money ou carte (PAPI)
+          </Button>
+          <Button variant="outline" className="w-full" disabled={loading} onClick={handleStripe}>
+            Payer par carte (Stripe)
+          </Button>
         </div>
       </div>
+
+      {showPapiStatus && (
+        <div className="mt-4 rounded-xl border bg-white/95 p-4">
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={checkingPapiStatus}
+            onClick={() => void checkPapiStatus()}
+          >
+            {checkingPapiStatus ? "Vérification auprès de PAPI…" : "Vérifier le statut du paiement"}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

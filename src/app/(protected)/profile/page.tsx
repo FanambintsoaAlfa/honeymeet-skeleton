@@ -5,6 +5,11 @@ import { getProfilePhoto } from "@/lib/avatar"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import MatchesModal from "@/components/matching/MatchesModal"
+import ContactVerification from "@/components/profile/ContactVerification"
+import AccountDeletion from "@/components/profile/AccountDeletion"
+import { hasPremiumAccess } from "@/lib/premium"
+import { isPhoneOtpEnabled } from "@/lib/verification"
 
 function Field({ label, value }: { label: string; value?: string | null }) {
   return (
@@ -22,12 +27,19 @@ export default async function ProfilePage() {
     redirect("/login")
   }
 
-  const [user, profile] = await Promise.all([
+  const [user, profile, isPremium] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { userType: true, isPremium: true },
+      select: {
+        userType: true,
+        email: true,
+        phone: true,
+        emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+      },
     }),
     prisma.profile.findUnique({ where: { userId: session.user.id } }),
+    hasPremiumAccess(session.user.id),
   ])
 
   // Photo réelle si elle existe, sinon avatar par défaut selon le genre
@@ -44,6 +56,7 @@ export default async function ProfilePage() {
         </div>
 
         <div className="flex gap-2">
+          <MatchesModal />
           <Link href="/profile/edit">
             <Button>Modifier le profil</Button>
           </Link>
@@ -67,6 +80,11 @@ export default async function ProfilePage() {
             <p className="text-sm text-gray-500">
               {user?.userType === "LOCAL" ? "🇲🇬 Madagascar" : "🌍 International"}
             </p>
+            {isPremium && (
+              <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                Premium
+              </span>
+            )}
           </div>
         </div>
 
@@ -97,13 +115,24 @@ export default async function ProfilePage() {
             Statut :{" "}
             <span
               className={
-                user?.isPremium ? "font-medium text-rose-600" : "text-gray-500"
+                isPremium ? "font-medium text-rose-600" : "text-gray-500"
               }
             >
-              {user?.isPremium ? "Premium ✨" : "Gratuit"}
+                {isPremium ? "Premium ✨" : "Gratuit"}
             </span>
           </p>
         </div>
+
+        {user && (
+          <ContactVerification
+            initialEmail={user.email ?? ""}
+            initialPhone={user.phone ?? ""}
+            initialEmailVerified={user.emailVerifiedAt !== null}
+            initialPhoneVerified={user.phoneVerifiedAt !== null}
+            phoneVerificationEnabled={isPhoneOtpEnabled()}
+          />
+        )}
+        <AccountDeletion />
       </div>
     </div>
   )

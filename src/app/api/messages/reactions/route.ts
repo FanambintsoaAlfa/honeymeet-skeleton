@@ -1,8 +1,11 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { hasPremiumAccess, PREMIUM_EMOJIS } from "@/lib/premium"
 import { NextResponse } from "next/server"
 
-const allowedEmojis = new Set(["❤️", "😂", "😍", "😘", "🔥", "👍", "😢"])
+const standardEmojis = new Set(["❤️", "😂", "😍", "😘", "🔥", "👍", "😢"])
+const premiumEmojis = new Set<string>(PREMIUM_EMOJIS)
+const allowedEmojis = new Set([...standardEmojis, ...premiumEmojis])
 
 export async function POST(req: Request) {
   const session = await auth()
@@ -16,6 +19,12 @@ export async function POST(req: Request) {
 
   if (!messageId || !allowedEmojis.has(emoji)) {
     return NextResponse.json({ error: "Réaction invalide" }, { status: 400 })
+  }
+  if (premiumEmojis.has(emoji) && !await hasPremiumAccess(session.user.id)) {
+    return NextResponse.json(
+      { error: "Les réactions exclusives sont réservées aux membres Premium." },
+      { status: 403 }
+    )
   }
 
   try {

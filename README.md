@@ -37,9 +37,8 @@ SYSTEM BACKEND
         │
         ▼
 PAYMENT & SUBSCRIPTION MODULE
-├── International → Stripe / PayPal
-└── Madagascar → MVola / Orange Money / Airtel Money
-                 (Transfert direct → Comptes Honey Group)
+├── Stripe (conservé pendant la validation de PAPI)
+└── PAPI Hosted Checkout (Mobile Money / carte, MGA)
         │
         ▼
 DATA LAYER
@@ -64,11 +63,23 @@ Tables principales (selon spécifications Honey Group) :
 | `subscriptions`          | Abonnements (Mensuel, Trimestriel, Pass) |
 | `transactions_payments`  | Historique des paiements (Stripe + Mobile Money) |
 
-### Logique de paiement Mobile Money (Madagascar)
-1. L’utilisateur effectue le transfert vers les comptes professionnels Honey Group
-2. La plateforme enregistre la transaction avec statut `PENDING` + référence
-3. Validation (Webhook API ou manuelle admin) → statut `SUCCESS`
-4. Activation de l’abonnement + `is_premium = true`
+### Paiements et vérification des contacts
+
+Stripe reste disponible. PAPI utilise un lien de paiement Hosted Checkout et un
+callback signé; Premium n’est activé qu’après vérification de la signature et des
+références de transaction. Le paiement mensuel PAPI est une transaction ponctuelle
+à renouveler manuellement : la documentation PAPI ne confirme pas les prélèvements
+récurrents automatiques.
+
+Les paramètres PAPI sont `PAPI_API_KEY` et `PAPI_WEBHOOK_SECRET`. Le callback
+`/api/webhooks/papi` doit être joignable en HTTPS. Les codes de vérification des
+e-mails nécessitent `OTP_HMAC_SECRET` (au moins 32 caractères) et Brevo
+(`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`). L’envoi OTP par SMS est désactivé par
+défaut (`PHONE_OTP_ENABLED=false`) afin d’éviter des frais; le numéro reste alors
+non vérifié. Pour réactiver les SMS, configurez Twilio (`TWILIO_ACCOUNT_SID`,
+`TWILIO_AUTH_TOKEN` et `TWILIO_FROM` ou `TWILIO_MESSAGING_SERVICE_SID`), puis
+définissez `PHONE_OTP_ENABLED=true`. Ces secrets restent côté serveur; configurez-les
+dans le gestionnaire de secrets de l’hébergeur et non dans le dépôt.
 
 ---
 
@@ -145,6 +156,30 @@ npm run dev
 ```
 
 Ouvrir [http://localhost:3000](http://localhost:3000)
+
+## Déploiement Infomaniak avec Docker
+
+Le projet fournit [docker-compose.yml](docker-compose.yml), un [Dockerfile](Dockerfile),
+une configuration Nginx d’exemple dans [deploy/infomaniak/nginx-honeymeet.conf](deploy/infomaniak/nginx-honeymeet.conf)
+et des scripts de déploiement dans [scripts/](scripts/).
+
+1. Utilisez un Cloud Server Infomaniak compatible Node.js/Docker.
+2. Créez `.env` à partir de `.env.example` sans publier les secrets dans Git.
+3. Sauvegardez la base Neon puis contrôlez les doublons :
+   `npm run db:check-duplicates`
+4. Configurez puis appliquez les migrations :
+   `npm run deploy:migrate`
+5. Lancez les validations et le conteneur :
+   `npm run deploy:check`
+   `docker compose up -d --build`
+6. Configurez Nginx, Certbot/SSL et le domaine
+   `honeymeet.honeygroupmadatourism.com`.
+7. Configurez les webhooks PAPI et Stripe uniquement après validation des clés.
+8. Le code reste entièrement modifiable après le déploiement : mettre à jour
+   le dépôt, reconstruire l’image Docker et redémarrer Compose.
+
+L’endpoint `GET /api/health` permet à Docker et à l’hébergeur de vérifier
+l’application et sa connexion PostgreSQL.
 
 ---
 

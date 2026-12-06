@@ -11,6 +11,7 @@ const profileSchema = z.object({
   lookingFor: z.enum(["Homme", "Femme", "Les deux", ""]).optional(),
   city: z.string().trim().max(80).optional(),
   country: z.string().trim().max(80).optional(),
+  interests: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 })
 
 // Une chaîne vide enregistrée = champ non renseigné (null en base)
@@ -63,6 +64,8 @@ export async function PUT(req: Request) {
     lookingFor: emptyToNull(d.lookingFor),
     city: emptyToNull(d.city),
     country: emptyToNull(d.country),
+    interests: d.interests?.map((interest) => interest.trim()).filter(Boolean) ??
+      undefined,
   }
 
   try {

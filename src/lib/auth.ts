@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import { authConfig } from "@/lib/auth.config"
+import { normalizePhoneNumber } from "@/lib/phone"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -24,12 +25,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const identifier = String(credentials.emailOrPhone).trim()
         const password = String(credentials.password)
+        const normalizedPhone = normalizePhoneNumber(identifier)
 
         const user = await prisma.user.findFirst({
           where: {
             OR: [
               { email: identifier.toLowerCase() },
-              { email: identifier },
+              ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
               { phone: identifier },
             ],
           },

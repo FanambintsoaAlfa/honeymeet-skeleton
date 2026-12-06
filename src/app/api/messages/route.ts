@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { containsPremiumEmoji, hasPremiumAccess } from "@/lib/premium"
 import { NextResponse } from "next/server"
 
 /** Vérifie que l'utilisateur fait bien partie du match (sinon on refuse l'accès). */
@@ -52,7 +53,11 @@ export async function GET(req: Request) {
       data: { read: true },
     })
 
-    return NextResponse.json({ messages, currentUserId: session.user.id })
+    return NextResponse.json({
+      messages,
+      currentUserId: session.user.id,
+      hasPremium: await hasPremiumAccess(session.user.id),
+    })
   } catch (error) {
     console.error("Erreur GET messages :", error instanceof Error ? error.message : "inconnue")
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 })
@@ -76,6 +81,12 @@ export async function POST(req: Request) {
     }
     if (content.trim().length > 2000) {
       return NextResponse.json({ error: "Message trop long" }, { status: 400 })
+    }
+    if (containsPremiumEmoji(content) && !await hasPremiumAccess(session.user.id)) {
+      return NextResponse.json(
+        { error: "Les emojis exclusifs sont réservés aux membres Premium." },
+        { status: 403 }
+      )
     }
 
     const match = await findUserMatch(matchId, session.user.id)

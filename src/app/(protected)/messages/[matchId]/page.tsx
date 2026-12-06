@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useRef } from "react"
 import { useParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { PREMIUM_EMOJIS } from "@/lib/premium-constants"
 
 interface Message {
   id: string
@@ -22,6 +23,8 @@ interface Message {
 
 const emojis = ["😀", "😂", "🥰", "😍", "😘", "😊", "😉", "😎", "🥹", "😢", "😮", "👍", "👏", "🙌", "🎉", "❤️", "💕", "🔥", "✨", "🍯"]
 const reactionEmojis = ["❤️", "😂", "😍", "😘", "🔥", "👍", "😢"]
+const allReactionEmojis = [...reactionEmojis, ...PREMIUM_EMOJIS]
+const premiumEmojiSet = new Set<string>(PREMIUM_EMOJIS)
 
 export default function ChatPage() {
   const params = useParams()
@@ -29,6 +32,7 @@ export default function ChatPage() {
 
   const [messages, setMessages] = useState<Message[]>([])
   const [currentUserId, setCurrentUserId] = useState("")
+  const [hasPremium, setHasPremium] = useState(false)
   const [content, setContent] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -49,6 +53,7 @@ export default function ChatPage() {
       setError("")
       setMessages(data.messages || [])
       setCurrentUserId(data.currentUserId || "")
+      setHasPremium(data.hasPremium === true)
     } catch {
       setError("Erreur de connexion")
     } finally {
@@ -157,7 +162,7 @@ export default function ChatPage() {
                   {new Date(msg.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {reactionEmojis.map((emoji) => {
+                  {allReactionEmojis.map((emoji) => {
                     const count = msg.reactions?.filter((reaction) => reaction.emoji === emoji).length || 0
                     if (!count) return null
                     return (
@@ -165,8 +170,11 @@ export default function ChatPage() {
                         key={emoji}
                         type="button"
                         onClick={() => reactToMessage(msg.id, emoji)}
+                        disabled={premiumEmojiSet.has(emoji) && !hasPremium}
                         className={`rounded-full px-2 py-0.5 text-xs ${mine ? "bg-white/20" : "bg-pink-50"}`}
-                        title="Ajouter ou retirer cette réaction"
+                        title={premiumEmojiSet.has(emoji) && !hasPremium
+                          ? "Réaction réservée aux membres Premium"
+                          : "Ajouter ou retirer cette réaction"}
                       >
                         {emoji} {count}
                       </button>
@@ -186,7 +194,7 @@ export default function ChatPage() {
                 </div>
                 {reactionMessageId === msg.id && (
                   <div className="mt-2 flex gap-1 rounded-xl bg-white/80 p-1 shadow-sm" role="group" aria-label="Choisir une réaction">
-                    {reactionEmojis.map((emoji) => (
+                    {[...reactionEmojis, ...(hasPremium ? PREMIUM_EMOJIS : [])].map((emoji) => (
                       <button
                         key={emoji}
                         type="button"
@@ -221,7 +229,7 @@ export default function ChatPage() {
         </button>
         {showEmojis && (
           <div className="absolute bottom-[calc(100%-4px)] left-3 z-20 grid grid-cols-10 gap-1 rounded-2xl border border-pink-100 bg-white p-3 shadow-xl max-[520px]:grid-cols-5">
-            {emojis.map((emoji) => (
+            {[...emojis, ...(hasPremium ? PREMIUM_EMOJIS : [])].map((emoji) => (
               <button
                 key={emoji}
                 type="button"

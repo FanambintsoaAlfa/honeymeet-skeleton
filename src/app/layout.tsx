@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   title: "HoneyMeet – Plateforme de Rencontre Internationale",
   description:
     "Plateforme de rencontre internationale avec support Mobile Money Madagascar (MVola, Orange Money, Airtel Money)",
+  icons: {
+    icon: "/images/honeygroup-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

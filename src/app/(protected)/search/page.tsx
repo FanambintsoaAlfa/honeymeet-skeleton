@@ -163,14 +163,6 @@ export default function DiscoverPage() {
             ♥
           </Button>
         </div>
-        <div className="px-5 pb-5">
-          <a
-            href={`/api/profiles/${current.id}/download`}
-            className="inline-flex h-10 w-full items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-800 transition hover:bg-amber-100"
-          >
-            Télécharger la fiche
-          </a>
-        </div>
       </div>
     </div>
   )

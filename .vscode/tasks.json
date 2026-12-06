@@ -1,0 +1,135 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build validation",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Start HoneyMeet development server",
+			"type": "shell",
+			"command": "npm run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect git status",
+			"type": "shell",
+			"command": "git --no-pager status --short",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate HoneyMeet build",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Stop port 3000 process",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"const {execSync}=require('child_process'); const out=execSync('netstat -ano -p tcp',{encoding:'utf8'}); const lines=out.split(/\\r?\\n/).filter(l=>l.includes(':3000')&&l.includes('LISTENING')); const pids=[...new Set(lines.map(l=>l.trim().split(/\\s+/).pop()).filter(Boolean))]; console.log(pids.join(',')); for(const pid of pids){try{process.kill(Number(pid),'SIGTERM')}catch(e){console.error(e.message)}}"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Stop local HoneyMeet server",
+			"type": "shell",
+			"command": "powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"$pids = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; foreach ($processId in $pids) { Stop-Process -Id $processId -Force }"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start HoneyMeet final dev server",
+			"type": "shell",
+			"command": "npm run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Apply HoneyMeet Prisma schema",
+			"type": "shell",
+			"command": "npx prisma db push",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Apply Prisma schema",
+			"type": "shell",
+			"command": "npx prisma db push",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install PDF generator",
+			"type": "shell",
+			"command": "npm install pdfkit",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install PDF types",
+			"type": "shell",
+			"command": "npm install --save-dev @types/pdfkit",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install PDF TypeScript types",
+			"type": "shell",
+			"command": "npm install --save-dev @types/pdfkit",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install PDFKit TypeScript definitions",
+			"type": "shell",
+			"command": "npm install -D @types/pdfkit",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Stop servers before validation",
+			"type": "shell",
+			"command": "powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"$pids = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; foreach ($processId in $pids) { Stop-Process -Id $processId -Force }"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

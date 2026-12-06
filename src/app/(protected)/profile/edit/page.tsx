@@ -16,6 +16,7 @@ export default function EditProfilePage() {
     lookingFor: "",
     city: "",
     country: "Madagascar",
+    interestsText: "",
   })
 
   useEffect(() => {
@@ -34,6 +35,9 @@ export default function EditProfilePage() {
             lookingFor: data.profile.lookingFor || "",
             city: data.profile.city || "",
             country: data.profile.country || "Madagascar",
+            interestsText: Array.isArray(data.profile.interests)
+              ? data.profile.interests.join(", ")
+              : "",
           })
         }
       })
@@ -49,7 +53,13 @@ export default function EditProfilePage() {
       const res = await fetch("/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          interests: form.interestsText
+            .split(",")
+            .map((interest) => interest.trim())
+            .filter((interest, index, all) => interest.length > 0 && all.indexOf(interest) === index),
+        }),
       })
 
       if (res.ok) {
@@ -150,6 +160,20 @@ export default function EditProfilePage() {
             className="w-full rounded-md border px-3 py-2 text-sm"
             placeholder="Parlez un peu de vous..."
           />
+        </div>
+
+        <div>
+          <label htmlFor="profile-interests" className="mb-1 block text-sm font-medium">
+            Centres d’intérêt
+          </label>
+          <input
+            id="profile-interests"
+            value={form.interestsText}
+            onChange={(event) => setForm({ ...form, interestsText: event.target.value })}
+            className="w-full rounded-md border px-3 py-2 text-sm"
+            placeholder="Voyage, Musique, Sport"
+          />
+          <p className="mt-1 text-xs text-gray-500">Séparez les centres d’intérêt par des virgules.</p>
         </div>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
