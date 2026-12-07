@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { hasPremiumAccess, PREMIUM_EMOJIS } from "@/lib/premium"
 import { NextResponse } from "next/server"
 
-const standardEmojis = new Set(["❤️", "😂", "😍", "😘", "🔥", "👍", "😢"])
+const standardEmojis = new Set(["❤️", "😂", "😍", "😘", "🔥", "🥵", "👍", "😢"])
 const premiumEmojis = new Set<string>(PREMIUM_EMOJIS)
 const allowedEmojis = new Set([...standardEmojis, ...premiumEmojis])
 

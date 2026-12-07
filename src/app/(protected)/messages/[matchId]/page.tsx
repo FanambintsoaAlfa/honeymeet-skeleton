@@ -22,9 +22,10 @@ interface Message {
 }
 
 const emojis = ["😀", "😂", "🥰", "😍", "😘", "😊", "😉", "😎", "🥹", "😢", "😮", "👍", "👏", "🙌", "🎉", "❤️", "💕", "🔥", "✨", "🍯"]
-const reactionEmojis = ["❤️", "😂", "😍", "😘", "🔥", "👍", "😢"]
+const reactionEmojis = ["❤️", "😂", "😍", "😘", "🔥", "🥵", "👍", "😢"]
 const allReactionEmojis = [...reactionEmojis, ...PREMIUM_EMOJIS]
 const premiumEmojiSet = new Set<string>(PREMIUM_EMOJIS)
+const reactionLabels: Record<string, string> = { "🥵": "Je te veux" }
 
 export default function ChatPage() {
   const params = useParams()
@@ -172,9 +173,10 @@ export default function ChatPage() {
                         onClick={() => reactToMessage(msg.id, emoji)}
                         disabled={premiumEmojiSet.has(emoji) && !hasPremium}
                         className={`rounded-full px-2 py-0.5 text-xs ${mine ? "bg-white/20" : "bg-pink-50"}`}
+                        aria-label={`${reactionLabels[emoji] || emoji}: ${count} réactions`}
                         title={premiumEmojiSet.has(emoji) && !hasPremium
                           ? "Réaction réservée aux membres Premium"
-                          : "Ajouter ou retirer cette réaction"}
+                          : reactionLabels[emoji] || "Ajouter ou retirer cette réaction"}
                       >
                         {emoji} {count}
                       </button>
@@ -203,7 +205,8 @@ export default function ChatPage() {
                           void reactToMessage(msg.id, emoji)
                         }}
                         className="rounded-lg p-1 text-lg transition-transform hover:scale-125 hover:bg-pink-50"
-                        aria-label={`Réagir avec ${emoji}`}
+                        aria-label={`Réagir avec ${reactionLabels[emoji] || emoji}`}
+                        title={reactionLabels[emoji] || emoji}
                       >
                         {emoji}
                       </button>
